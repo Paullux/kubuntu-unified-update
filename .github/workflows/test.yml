@@ -1,0 +1,15 @@
+name: Test scripts
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  bash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: shellcheck install.sh uninstall.sh run.sh update-sera tests/smoke.sh
+      - run: bash tests/smoke.sh

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+sera_local="$HOME/.local/bin/sera"
+sera_url='https://gitlab.com/cscs/sera/-/raw/main/sera'
+install_mode=false
+case "${1:-}" in
+    --install) install_mode=true ;;
+    '') ;;
+    *) printf '%s\n' 'Usage: update-sera [--install]' >&2; exit 2 ;;
+esac
+
+if [[ -t 1 && "${TERM:-dumb}" != dumb && -z "${NO_COLOR:-}" ]]; then
+    white=$'\033[1;37m'
+    green=$'\033[1;32m'
+    red=$'\033[1;31m'
+    reset=$'\033[0m'
+else
+    white='' green='' red='' reset=''
+fi
+
+fail() {
+    printf '%s✘ %s%s\n' "$red" "$1" "$reset" >&2
+    exit 1
+}
+
+if [[ -L "$sera_local" || ! -e "$sera_local" ]] && type -P sera >/dev/null; then
+    printf '%s\n' 'Sera est déjà disponible sur le PATH.'
+    exit 0
+fi
+if [[ -L "$sera_local" || ( -e "$sera_local" && ! -f "$sera_local" ) ]]; then
+    fail "Le chemin $sera_local doit désigner un fichier ordinaire."
+fi
+if $install_mode; then
+    if [[ -x "$sera_local" ]]; then
+        printf '%s\n' 'Installation existante de Sera conservée.'
+        exit 0
+    fi
+    if [[ -e "$sera_local" ]]; then
+        fail "Le fichier $sera_local existe et n'est pas exécutable."
+    fi
+    mkdir -p -- "$(dirname -- "$sera_local")" || fail 'Création du dossier impossible.'
+    printf '\n%s✔ Téléchargement de Sera...%s\n' "$white" "$reset"
+else
+    [[ -x "$sera_local" ]] || fail "Sera n'est pas installé."
+    printf '\n%s✔ Recherche des mises à jour de Sera...%s\n' "$white" "$reset"
+fi
+
+tmp=$(mktemp "${sera_local}.tmp.XXXXXX") || fail 'Création du fichier temporaire impossible.'
+trap 'rm -f -- "$tmp"' EXIT
+
+if ! curl -qfsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 60 \
+    -o "$tmp" "$sera_url"; then
+    fail 'Échec du téléchargement.'
+fi
+if ! head -n 1 "$tmp" | grep -Fxq '#!/usr/bin/env bash' || ! bash -n "$tmp"; then
+    fail 'Le fichier téléchargé est invalide.'
+fi
+
+if $install_mode; then
+    if ! chmod u+x "$tmp" || ! ln -T -- "$tmp" "$sera_local"; then
+        fail "Échec de l'installation de Sera."
+    fi
+    printf '%s✔ Sera est installé.%s\n' "$green" "$reset"
+    exit 0
+fi
+
+cmp -s "$sera_local" "$tmp"
+comparison=$?
+case "$comparison" in
+    0) printf '%s✔ Sera est déjà à jour.%s\n' "$white" "$reset"; exit 0 ;;
+    1) ;;
+    *) fail 'Impossible de comparer les fichiers de Sera.' ;;
+esac
+
+get_version() {
+    sed -nE "/^[[:space:]]*(readonly[[:space:]]+)?[Vv][Ee][Rr][Ss][Ii][Oo][Nn]=/{s/^[^=]*=//; s/^[\"']|[\"']$//g; p; q;}" "$1"
+}
+
+local_version=$(get_version "$sera_local")
+remote_version=$(get_version "$tmp")
+printf 'Version locale : %s\nVersion GitLab : %s\n' \
+    "${local_version:-inconnue}" "${remote_version:-inconnue}"
+if ! read -r -p ':: Mettre à jour Sera ? [y/N] ' response ||
+   [[ ! "$response" =~ ^[yYoO]$ ]]; then
+    printf '%s\n' 'Mise à jour annulée.'
+    exit 0
+fi
+
+backup="${sera_local}.bak"
+backup_tmp=$(mktemp "${backup}.XXXXXX") || fail 'Création de la sauvegarde impossible.'
+trap 'rm -f -- "$tmp" "$backup_tmp"' EXIT
+if ! cp -p -- "$sera_local" "$backup_tmp" ||
+   ! mv -fT -- "$backup_tmp" "$backup" ||
+   ! chmod u+x "$tmp" ||
+   ! mv -fT -- "$tmp" "$sera_local"; then
+    fail 'Échec de la mise à jour de Sera.'
+fi
+printf '%s✔ Mise à jour de Sera réussie.%s\n' "$green" "$reset"
+printf 'Sauvegarde : %s\n' "$backup"
