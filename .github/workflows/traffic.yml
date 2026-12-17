@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Fetch GitHub traffic and update badge
         env:
           GH_TOKEN: ${{ secrets.TRAFFIC_READ_TOKEN }}
@@ -41,4 +43,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update unique visitor badge'
+          git pull --rebase origin "$GITHUB_REF_NAME"
           git push
