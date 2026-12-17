@@ -1,5 +1,7 @@
 # Kubuntu Unified Update
 
+[![Visiteurs uniques GitHub sur 14 jours](.github/badges/visitors.svg)](https://github.com/Paullux/kubuntu-unified-update/graphs/traffic)
+
 Une commande Bash pour lancer les mises à jour APT, Snap, Flatpak et KDE Store sur Kubuntu avec Plasma 6. Sera gère les extensions KDE, dont les plasmoïdes et certains effets KWin.
 
 [English](README.en.md)

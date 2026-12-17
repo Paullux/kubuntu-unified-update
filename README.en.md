@@ -1,5 +1,7 @@
 # Kubuntu Unified Update
 
+[![GitHub unique visitors over the last 14 days](.github/badges/visitors.svg)](https://github.com/Paullux/kubuntu-unified-update/graphs/traffic)
+
 One Bash command for APT, Snap, Flatpak and KDE Store updates on Kubuntu with Plasma 6. Sera handles KDE add-ons, including Plasma widgets and some KWin effects.
 
 [Français](README.md)
